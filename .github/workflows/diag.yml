@@ -1,0 +1,37 @@
+name: Diagnose Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Try enable pages
+        run: |
+          echo "== POST /pages ==" > diag.txt
+          curl -s -o resp.json -w "HTTP:%{http_code}\n" -X POST \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/${{ github.repository }}/pages \
+            -d '{"source":{"branch":"main","path":"/"},"build_type":"legacy"}' >> diag.txt || true
+          cat resp.json >> diag.txt || true
+          echo "" >> diag.txt
+          echo "== GET /pages ==" >> diag.txt
+          curl -s -o resp2.json -w "HTTP:%{http_code}\n" \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/${{ github.repository }}/pages >> diag.txt || true
+          cat resp2.json >> diag.txt || true
+      - name: Commit diag
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add diag.txt
+          git commit -m "pages diag" || echo "nochange"
+          git push || echo "pushfail"
